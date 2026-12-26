@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Midnight Snack Patrol</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root { --ink:#172035; --cream:#fff4d6; --orange:#f68f43; --mint:#99d6b6; --red:#dc5c55; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; font-family: "Trebuchet MS", system-ui, sans-serif; background:#182442; }
+    body { display:grid; place-items:center; }
+    #game { position:relative; width:min(100vw,1280px); height:min(100vh,720px); max-height:100svh; overflow:hidden; background:#dce9df; box-shadow:0 20px 60px #08102488; }
+    canvas { width:100%; height:100%; display:block; touch-action:none; }
+    #hud { position:absolute; inset:0 0 auto 0; height:82px; display:flex; align-items:flex-start; justify-content:space-between; padding:16px 20px; pointer-events:none; color:var(--ink); }
+    .brand { display:flex; gap:10px; align-items:center; }
+    .moon { width:44px; height:44px; border-radius:50%; background:#fff7b7; position:relative; box-shadow:0 4px 0 #b6bfae; }
+    .moon:after { content:""; position:absolute; width:38px; height:38px; border-radius:50%; background:#dce9df; right:-11px; top:-7px; }
+    h1 { margin:0; font-size:23px; letter-spacing:.5px; line-height:1; }
+    .subtitle { font-size:12px; font-weight:800; opacity:.65; margin-top:5px; }
+    .stats { display:flex; gap:8px; }
+    .pill { height:44px; min-width:92px; border:3px solid var(--ink); border-radius:12px; background:#fffaf0; display:flex; align-items:center; justify-content:center; gap:7px; font-weight:900; box-shadow:0 4px 0 var(--ink); }
+    .pill.red { color:#8a2e32; min-width:104px; }
+    #overlay { position:absolute; inset:0; display:grid; place-items:center; background:#17203585; backdrop-filter:blur(4px); z-index:10; }
+    #overlay.hidden { display:none; }
+    .card { width:min(430px,calc(100% - 32px)); text-align:center; border:4px solid var(--ink); border-radius:24px; background:#fffaf0; padding:28px 24px 24px; box-shadow:0 10px 0 var(--ink); }
+    .bigmoon { margin:0 auto 10px; width:72px; height:72px; border-radius:50%; background:#fff4ad; border:4px solid var(--ink); box-shadow:-12px 5px 0 -4px #fffaf0 inset; }
+    .card h2 { font-size:34px; margin:8px 0 6px; color:var(--ink); }
+    .card p { margin:0 auto 18px; max-width:330px; line-height:1.45; color:#596174; font-weight:700; }
+    button { appearance:none; border:3px solid var(--ink); border-radius:12px; background:var(--orange); color:var(--ink); height:54px; min-width:190px; padding:0 22px; font:900 18px "Trebuchet MS",sans-serif; box-shadow:0 6px 0 var(--ink); cursor:pointer; }
+    button:active { transform:translateY(4px); box-shadow:0 2px 0 var(--ink); }
+    #controls { position:absolute; inset:auto 16px 16px 16px; display:none; justify-content:space-between; pointer-events:none; z-index:5; }
+    .move, .action { pointer-events:auto; width:68px; height:68px; border-radius:50%; border:3px solid var(--ink); background:#fffaf0dd; box-shadow:0 5px 0 var(--ink); color:var(--ink); font-size:26px; font-weight:900; display:grid; place-items:center; touch-action:none; }
+    .move-wrap { display:flex; gap:10px; }
+    .action { background:#f68f43dd; width:76px; height:76px; font-size:14px; }
+    @media (max-width:760px), (pointer:coarse) { #controls { display:flex; } #hud { padding:10px 10px; height:64px; } h1 { font-size:16px; } .subtitle { display:none; } .moon { width:36px;height:36px; } .moon:after {width:30px;height:30px;} .pill {height:38px; min-width:74px; border-width:2px; font-size:13px; box-shadow:0 3px 0 var(--ink);} .pill.red {min-width:84px;} }
+  </style>
+</head>
+<body>
+<div id="game">
+  <canvas id="canvas"></canvas>
+  <div id="hud">
+    <div class="brand"><div class="moon"></div><div><h1>MIDNIGHT SNACK PATROL</h1><div class="subtitle">Kitchen Security Dept.</div></div></div>
+    <div class="stats"><div class="pill" id="score">★ 0</div><div class="pill red" id="timer">12:00 AM</div></div>
+  </div>
+  <div id="overlay"><div class="card"><div class="bigmoon"></div><h2 id="title">Snack alert!</h2><p id="message">Dad is raiding the kitchen. Catch the runaway snacks before he gets to them.</p><button id="start">START PATROL</button></div></div>
+  <div id="controls"><div class="move-wrap"><div class="move" data-key="ArrowLeft">◀</div><div class="move" data-key="ArrowRight">▶</div></div><div class="action" id="zap">!<br>STOP</div></div>
+</div>
+<script>
+const canvas=document.getElementById('canvas'), ctx=canvas.getContext('2d');
+const overlay=document.getElementById('overlay'), title=document.getElementById('title'), message=document.getElementById('message'), start=document.getElementById('start');
+let W,H,scale=1, running=false, last=0, timeLeft=45, score=0, caught=0, keys={}, dad, player, snacks=[], particles=[], confetti=[];
+const groundY=()=>H*.82;
+function resize(){ const r=canvas.getBoundingClientRect(); canvas.width=Math.floor(r.width*devicePixelRatio); canvas.height=Math.floor(r.height*devicePixelRatio); ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); W=r.width; H=r.height; scale=Math.min(W/900,H/600); }
+addEventListener('resize',resize);
+function reset(){ resize(); score=0;caught=0;timeLeft=45;snacks=[];particles=[];confetti=[];dad={x:W*.78,y:groundY(),vx:-1.15,w:74,h:145,stun:0};player={x:W*.22,y:groundY(),vx:0,w:58,h:125,face:1,stun:0}; for(let i=0;i<3;i++) spawnSnack(); }
+function spawnSnack(){ const types=['cookie','donut','chips']; const y=groundY()-[0,150,80][Math.floor(Math.random()*3)]-25; snacks.push({x:W*.35+Math.random()*W*.42,y,vy:0,vx:(Math.random()<.5?-1:1)*(35+Math.random()*25),type:types[Math.floor(Math.random()*types.length)],rot:Math.random()*6,size:23+Math.random()*7,active:true}); }
+function startGame(){ reset(); running=true; overlay.classList.add('hidden'); last=performance.now(); }
+start.onclick=startGame;
+function keydown(e){ if(['ArrowLeft','ArrowRight',' ','a','A','d','D'].includes(e.key)) e.prevent.preventDefault?.(); keys[e.key]=true; }
+function keyup(e){ keys[e.key]=false; }
+addEventListener('keydown',keydown); addEventListener('keyup',keyup);
+document.querySelectorAll('.move').forEach(el=>{ el.addEventListener('pointerdown',e=>{e.preventDefault();keys[el.dataset.key]=true}); el.addEventListener('pointerup',()=>keys[el.dataset.key]=false); el.addEventListener('pointerleave',()=>keys[el.dataset.key]=false); });
+document.getElementById('zap').addEventListener('pointerdown',e=>{e.preventDefault();keys[' ']=true}); document.getElementById('zap').addEventListener('pointerup',()=>keys[' ']=false);
+function burst(x,y,color,count=10){ for(let i=0;i<count;i++) particles.push({x,y,vx:(Math.random()-5)*60,vy:-40-Math.random()*100,life:1,color}); }
+function update(dt){ dt=Math.min(dt,.032); timeLeft-=dt; if(timeLeft<=0) end(false); 
+  const left=keys.ArrowLeft||keys.a||keys.A, right=keys.ArrowRight||keys.d||keys.D;
+  if(left) player.vx-=900*dt; if(right) player.vx+=900*dt; player.vx*=Math.pow(.04,dt); if(player.vx>0)player.face=1;if(player.vx<0)player.face=-1;
+  player.x+=player.vx*dt; player.x=Math.max(35,Math.min(W-45,player.x));
+  if(dad.stun>0)dad.stun-=dt; else { dad.vx=-1.15*(1+Math.sin(performance.now()/900)*.12); dad.x+=dad.vx*(70+Math.min(score*2,35))*dt; }
+  if(dad.x<W*.12||dad.x>W*.88) dad.vx*=-1;
+  if(keys[' ']&&player.stun<=0){ player.stun=.35; const reach=75; let stopped=false; for(const s of snacks){ if(s.active&&Math.abs(s.x-player.x)<reach&&Math.abs(s.y-player.y+45)<85){ s.active=false;caught++;score+=10;burst(s.x,s.y,'#f68f43',12); } } if(Math.abs(dad.x-player.x)<100){ dad.stun=1.8;dad.vx=0;score+=20;burst(dad.x,dad.y-100,'#99d6b6',18); stopped=true; } keys[' ']=false; }
+  if(player.stun>0) player.stun-=dt;
+  for(const s of snacks){ if(!s.active)continue; s.vy+=380*dt;s.y+=s.vy*dt;s.x+=s.vx*dt;s.rot+=dt*2;if(s.y>groundY()-22){s.y=groundY()-22;s.vy=-Math.min(240,Math.abs(s.vy)*.45);} if(s.x<30||s.x>W-30)s.vx*=-1; if(Math.abs(s.x-dad.x)<44&&s.y>groundY()-100&&Math.abs(s.y-dad.y+55)<90){ s.active=false; caught++;score-=5;burst(s.x,s.y,'#dc5c55',8); } }
+  if(snacks.every(s=>!s.active)) setTimeout(()=>{ if(running&&snacks.every(s=>!s.active)){for(let i=0;i<3;i++)spawnSnack()} },350);
+  for(const p of particles){p.life-=dt*1.5;p.vy+=260*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;} particles=particles.filter(p=>p.life>0);
+  if(caught>=12) end(true);
+  document.getElementById('score').textContent='★ '+score;
+  const h=Math.floor(timeLeft/3600); const m=Math.floor((timeLeft%3600)/60); document.getElementById('timer').textContent=(12+((45-Math.ceil(timeLeft))<0?0:0))+':'+String(m).padStart(2,'0')+' AM';
+}
+function end(win){ if(!running)return;running=false; title.textContent=win?'Patrol complete!':'Time to bed!'; message.textContent=win?'You saved all the snacks and Dad went back to sleep.':'Dad found the snack stash. Tomorrow night, try again!'; start.textContent='PLAY AGAIN'; overlay.classList.remove('hidden'); }
+function draw(){ ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#b9cdbd';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#a9c1aa';ctx.fillRect(0,H*.68,W,H*.32);
+  ctx.fillStyle='#8fae96';ctx.fillRect(0,groundY(),W,H-groundY());
+  ctx.fillStyle='#e9dec1';ctx.fillRect(0,groundY()-8,W,8);
+  ctx.fillStyle='#f1eddc';ctx.fillRect(W*.08,H*.30,W*.23,H*.38);ctx.strokeStyle='#172035';ctx.lineWidth=5;ctx.strokeRect(W*.08,H*.30,W*.23,H*.38);
+  ctx.fillStyle='#9bb4a5';ctx.beginPath();ctx.moveTo(W*.08,H*.30);ctx.lineTo(W*.195,H*.22);ctx.lineTo(W*.31,H*.30);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#dce8de';ctx.fillRect(W*.12,H*.38,W*.06,H*.13);ctx.fillRect(W*.205,H*.38,W*.06,H*.13);
+  ctx.fillStyle='#768c7b';ctx.fillRect(W*.48,H*.48,W*.34,H*.09);ctx.fillRect(W*.51,H*.57,W*.10,H*.25);ctx.fillRect(W*.70,H*.57,W*.10,H*.25);
+  ctx.fillStyle='#edf1e6';ctx.fillRect(W*.48,H*.45,W*.34,H*.04);ctx.fillStyle='#cfdfd1';ctx.fillRect(W*.50,H*.40,W*.30,H*.06);
+  ctx.fillStyle='#f2df9d';ctx.beginPath();ctx.arc(W*.91,H*.15,48,0,Math.PI*2);ctx.fill();ctx.fillStyle='#172035';ctx.font='800 15px Trebuchet MS';ctx.fillText('12 AM',W*.91-23,H*.15+5);
+  drawCounter();
+  for(const s of snacks) if(s.active) drawSnack(s);
+  drawDad(); drawPlayer();
+  for(const p of particles){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,5,0,6.28);ctx.fill();}ctx.globalAlpha=1;
+}
+function drawCounter(){ ctx.fillStyle='#d4a777';ctx.fillRect(W*.43,groundY()-115,W*.40,115);ctx.fillStyle='#172035';ctx.fillRect(W*.43,groundY()-115,W*.40,8);ctx.fillStyle='#b98a5e';for(let x=W*.45;x<W*.83;x+=24){ctx.fillRect(x,groundY()-107,12,107)} }
+function drawSnack(s){ ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.rot);ctx.lineWidth=3;ctx.strokeStyle='#172035';if(s.type==='cookie'){ctx.fillStyle='#c98b54';ctx.beginPath();ctx.arc(0,0,s.size,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#4d3528';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(Math.cos(i*2)*10,Math.sin(i*2)*8,3,0,7);ctx.fill();}}else if(s.type==='donut'){ctx.fillStyle='#e9a2b5';ctx.beginPath();ctx.arc(0,0,s.size,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#fff4d6';ctx.beginPath();ctx.arc(0,0,8,0,7);ctx.fill();ctx.stroke()}else{ctx.fillStyle='#f2c64d';ctx.fillRect(-18,-24,36,48);ctx.strokeRect(-18,-24,36,48);ctx.fillStyle='#d65b4d';ctx.font='900 12px sans-serif';ctx.fillText('CRUNCH',-16,5)}ctx.restore(); }
+function drawDad(){ ctx.save();ctx.translate(dad.x,dad.y);ctx.scale(dad.vx<0?-1:1,1);ctx.lineWidth=5;ctx.strokeStyle='#172035';ctx.fillStyle=dad.stun>0?'#99d6b6':'#6a85ad';ctx.beginPath();ctx.roundRect(-34,-125,68,92,12);ctx.fill();ctx.stroke();ctx.fillStyle='#d7a985';ctx.beginPath();ctx.arc(0,-145,34,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#172035';ctx.beginPath();ctx.arc(-10,-151,4,0,7);ctx.arc(12,-151,4,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-137,14,0,7);ctx.fill();ctx.strokeStyle='#172035';ctx.stroke();ctx.strokeStyle='#172035';ctx.beginPath();ctx.moveTo(-20,-33);ctx.lineTo(-20,0);ctx.moveTo(20,-33);ctx.lineTo(20,0);ctx.stroke();ctx.restore(); }
+function drawPlayer(){ ctx.save();ctx.translate(player.x,player.y);ctx.scale(player.face,1);ctx.lineWidth=5;ctx.strokeStyle='#172035';ctx.fillStyle='#e45f57';ctx.beginPath();ctx.roundRect(-25,-106,50,83,10);ctx.fill();ctx.stroke();ctx.fillStyle='#c68f70';ctx.beginPath();ctx.arc(0,-126,28,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#28324a';ctx.beginPath();ctx.arc(-13,-132,4,0,7);ctx.arc(13,-132,4,0,7);ctx.fill();ctx.strokeStyle='#172035';ctx.beginPath();ctx.moveTo(-12,-23);ctx.lineTo(-12,0);ctx.moveTo(12,-23);ctx.lineTo(12,0);ctx.stroke();ctx.fillStyle='#fff4d6';ctx.font='900 18px Trebuchet MS';ctx.fillText('YOU',-21,-62);ctx.restore(); }
+function loop(now){ const dt=(now-last)/1000||0;last=now;if(running)update(dt);draw();requestAnimationFrame(loop); }
+resize();reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

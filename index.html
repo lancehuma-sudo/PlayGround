@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b20">
+  <title>Hearthwild — The Greenwood Frontier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Hearthwild home"><span class="brand-mark">✦</span><span><b>HEARTHWILD</b><small>THE GREENWOOD FRONTIER</small></span></a>
+      <div class="location"><span class="location-pin">⌖</span><span><b>Whispering Vale</b><small>THE FREE LANDS · 10:42 AM</small></span></div>
+      <div class="top-stats"><div class="stat"><span class="stat-icon coin-icon">◉</span><span><b id="gold">125</b><small>GOLD</small></span></div><div class="stat"><span class="stat-icon">♧</span><span><b id="wood">18</b><small>TIMBER</small></span></div><div class="stat"><span class="stat-icon stone-icon">⬡</span><span><b id="stone">12</b><small>STONE</small></span></div></div>
+      <button class="icon-button sound-button" id="soundBtn" aria-label="Toggle sound">◖))</button>
+    </header>
+    <section class="stage" id="stage">
+      <canvas id="world" aria-label="Isometric fantasy world"></canvas>
+      <div class="scene-vignette"></div>
+      <aside class="quest-card glass-card">
+        <div class="quest-heading"><span class="quest-spark">✦</span><span>JOURNAL</span><button id="journalToggle" aria-label="Toggle journal">−</button></div>
+        <div class="quest-content" id="questContent"><div class="quest-tag">HOMESTEAD · CHAPTER I</div><h2>A place to call home</h2><p>Claim a quiet corner of the vale and raise a roof over your head.</p><div class="quest-progress"><span id="questText">Find your plot</span><span id="questCount">0 / 1</span></div><div class="progress-track"><i id="questBar"></i></div><button class="quest-action" id="questAction">⌖ &nbsp; Locate my land <span>→</span></button></div>
+      </aside>
+      <div class="world-label" id="worldLabel"><span class="label-dot"></span><span>YOUR HOMESTEAD</span></div>
+      <div class="toast" id="toast" role="status"></div>
+      <div class="crosshair" id="crosshair"></div>
+      <button class="map-toggle" id="mapToggle" aria-label="Toggle map">⌖ <span>MAP</span></button>
+      <div class="mini-map" id="miniMap"><canvas id="mapCanvas" width="160" height="160"></canvas><span class="map-player"></span><span class="map-home"></span><small>WHISPERING VALE</small></div>
+      <nav class="touch-pad" aria-label="Movement controls"><button data-dir="up">▲</button><div><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div></nav>
+      <div class="interaction-hint" id="interactionHint"><kbd>E</kbd><span>Gather nearby</span></div>
+      <div class="build-hint" id="buildHint"><span>⌖</span> Choose a clear spot inside your land</div>
+      <div class="controls-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><i></i><span><kbd>E</kbd> GATHER</span><i></i><span><kbd>CLICK</kbd> WALK</span></div>
+      <div class="hotbar-wrap"><div class="hotbar-caption">ADVENTURER <span>·</span> Lvl 03 <span class="hotbar-line"></span><span id="healthValue">100 / 100</span></div><div class="hotbar"><div class="health-orb"><span>❤</span></div><button class="slot active" aria-label="Hand axe"><span class="slot-key">1</span><span class="item-emoji">🪓</span><small>HATCHET</small></button><button class="slot" aria-label="Pickaxe"><span class="slot-key">2</span><span class="item-emoji">⛏️</span><small>PICKAXE</small></button><button class="slot" aria-label="Backpack"><span class="slot-key">B</span><span class="item-emoji">🎒</span><small>PACK</small></button><button class="slot" aria-label="Build"><span class="slot-key">H</span><span class="item-emoji">⌂</span><small>BUILD</small></button><div class="hotbar-separator"></div><button class="spell-slot" id="interactBtn"><span>✦</span><small>INTERACT</small><kbd>E</kbd></button></div><div class="xp-track"><i></i><span>EXPERIENCE</span></div></div>
+    </section>
+    <footer class="bottom-bar"><span>☼ &nbsp; A soft breeze stirs the leaves.</span><span class="server-status"><i></i> REALM ONLINE <b>·</b> 24 ADVENTURERS</span><button id="helpBtn">? &nbsp; HOW TO PLAY</button></footer>
+  </main>
+  <div class="modal-backdrop" id="modalBackdrop" hidden><section class="build-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="Close">×</button><div class="modal-eyebrow"><span>✦</span> HOMESTEAD CONSTRUCTION</div><h1 id="modalTitle">Build your <em>first home.</em></h1><p class="modal-intro">A little shelter, a lot of possibility. Pick a design and find a clear patch on your land.</p><div class="blueprint-card selected"><div class="blueprint-art"><div class="blueprint-house"><i></i><b></b><span></span></div><span class="blueprint-grid"></span></div><div class="blueprint-info"><div><h3>Vale Cottage</h3><span class="blueprint-badge">STARTER HOME</span></div><p>Sturdy timber walls, a warm stone hearth, and room to grow.</p><div class="cost-row"><span>REQUIRES</span><b>♧ <i id="costWood">12</i> timber</b><b>⬡ <i id="costStone">8</i> stone</b></div></div><div class="blueprint-check">✓</div></div><div class="modal-foot"><div class="plot-note"><span>⌖</span><span><b>Your land awaits</b><small>Free plot · Whispering Vale</small></span></div><button class="primary-button" id="beginBuild">Place your cottage <span>→</span></button></div></section></div>
+  <div class="toast-stack" id="toastStack"></div>
+  <script src="game.js"></script>
+</body>
+</html>
